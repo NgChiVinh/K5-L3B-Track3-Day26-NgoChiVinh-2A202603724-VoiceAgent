@@ -35,10 +35,10 @@ dòng latency cho mỗi lượt (mục 7).
 
 | Thành phần | Provider / model | Tham số chính | Lý do chọn |
 | --- | --- | --- | --- |
-| STT | TODO | TODO | TODO |
-| LLM | TODO | TODO | TODO |
-| TTS | TODO | TODO | TODO |
-| VAD / turn-taking | TODO | TODO | TODO |
+| STT | OpenAI `gpt-4o-transcribe` | `language=vi`, `STT_PROMPT` gợi ý từ vựng domain | Chỉ cần một key OpenAI; nhận dạng tiếng Việt tốt với câu đủ dài. Điểm yếu đo được: đoạn ngắn ra chữ rác, từ tiếng Anh xen kẽ bị nghe sai ("key"→"ký", "repo"→"RevoSai"), nên thêm `STT_PROMPT`. TTFB 0.86–2.48s |
+| LLM | OpenAI `gpt-4.1-mini` | `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | TTFB 1.21–1.49s TB mỗi lần gọi, so với 3.76s của `gpt-4.1` (mục 4). Temperature thấp để bám tài liệu. Max tokens không ảnh hưởng vì câu trả lời ≤ 60 token |
+| TTS | OpenAI `gpt-realtime-2.1-mini` | `TTS_VOICE=marin`, `TTS_SPEED=1.0`, `TTS_INSTRUCTIONS` đọc tiếng Việt giọng ấm | TTFB 0.07–0.93s, phần nhỏ nhất trong latency nên không cần tuning; streaming theo từng câu |
+| VAD / turn-taking | Silero VAD + smart-turn của Pipecat | `VAD_STOP_SECS=0.6`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | 0.2 làm câu ngập ngừng bị chặt và cắt lời 3 lần; 0.6 còn 0 lần mà latency không tăng đo được (mục 4). Giữ barge-in để người dùng ngắt được bot (cần tai nghe) |
 | Knowledge base | 23 mục, từ tài liệu đề bài AI20k trong repo | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Quét ngưỡng trên 28 câu eval: câu đúng thấp nhất 0.234, câu ngoài phạm vi cao nhất 0.195 ("học phí chương trình AI20k"). Trong các mức 0.10 đến 0.45 (bước 0.05), chỉ 0.2 đúng cả 23/23 câu trong phạm vi và 5/5 câu ngoài phạm vi. Biên rất hẹp: xem `docs/EVALUATION.md` |
 
 ## 3. Grounding và an toàn
@@ -65,24 +65,52 @@ tin cá nhân.
 Đo latency = từ lúc ngừng nói đến lúc nghe tiếng đầu tiên của bot (bấm giờ hoặc đọc TTFB
 trong log). Mỗi cấu hình hỏi cùng ≥ 5 câu.
 
+Cách đo: mỗi cấu hình là một phiên mới, hỏi cùng 5 câu theo cùng thứ tự (hết hạn nộp; đặt sai
+tên repo; lỡ đẩy key lên GitHub; một câu cố ý nói ngập ngừng "bot cứ… chen ngang… khi em đang
+ngập ngừng"; học phí AI20k, câu ngoài phạm vi). Latency đo tự động bằng `LatencyObserver`
+(mục 7) rồi tổng hợp bằng `voice-agent latency logs/transcript-<session>.jsonl`; TTFB từng
+service đọc từ `logs/pipecat-<session>.log`. "Đúng / tổng" tính ở lần hỏi đầu tiên của mỗi câu.
+"Bị cắt lời" là số lần bot trả lời khi người nói chưa nói hết câu.
+
 | # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
 | --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`.env.example`) | TODO | TODO | TODO | TODO |
-| 1 | TODO | TODO | TODO | TODO | TODO |
-| 2 | TODO | TODO | TODO | TODO | TODO |
-| 3 | TODO | TODO | TODO | TODO | TODO |
+| 0 | Baseline: `VAD_STOP_SECS=0.2`, `gpt-4.1-mini`, `LLM_MAX_TOKENS=300` (phiên `299a27c7`) | 5.62 (p90 7.09; lượt có gọi tool 6.05) | 3 | 3/5 | Câu ngập ngừng bị chặt thành 2–3 đoạn, STT nhận dạng từng đoạn ngắn ra chữ rác, có cả chữ Lào/Thái. STT nghe "đẩy key" thành "đại ký", bot từ chối nhầm |
+| 1 | `VAD_STOP_SECS=0.6` (phiên `1f40433b`) | 5.11 (p90 6.44; lượt có gọi tool 5.96) | 0 | 3/5 | Câu ngập ngừng được nhận trọn trong một lượt. +0.4s chờ VAD chìm trong dao động mạng/LLM. Câu ngập ngừng vẫn sai vì LLM không gọi tool với câu dạng kể |
+| 2 | #1 + `LLM_MAX_TOKENS=150` (phiên `2608d666`) | 5.16 (p90 9.96; lượt có gọi tool 7.54) | 1 | 2/5 | Câu trả lời dài nhất chỉ 60 token nên giới hạn 150 không có tác dụng; khác biệt là dao động. 2 câu **bịa**, đều do LLM không gọi tool khi STT nghe sai |
+| 3 | #1 + `LLM_MODEL=gpt-4.1` (phiên `b6c88ab5`) | 9.39 (p90 10.77; lượt có gọi tool 10.08) | 0 | 4/5 | Chính xác nhất, không bịa, gọi tool cả với câu khó hiểu. Nhưng TTFB của LLM trung bình 3.76s mỗi lần gọi (mini: 1.21–1.49s), mỗi lượt gọi LLM 2 lần nên chậm thêm khoảng 4s |
 
-Kết luận cấu hình chốt và trade-off: TODO
+Thành phần của một lượt (TTFB, cấu hình #0–#2): STT 0.86–2.48s (`gpt-4o-transcribe` không
+streaming), LLM lần 1 để chọn tool 1.20–1.80s, LLM lần 2 để trả lời 1.15–2.26s, TTS 0.07–0.93s.
+VAD 0.2–0.6s là phần nhỏ nhất. Nút cổ chai là hai lần gọi LLM và STT.
+
+Kết luận cấu hình chốt và trade-off: chọn **`VAD_STOP_SECS=0.6` + `gpt-4.1-mini` +
+`LLM_MAX_TOKENS=300`**, cộng hai bản sửa rút ra từ chính các thí nghiệm này:
+
+1. `VAD_STOP_SECS=0.6` loại hết lỗi cắt lời ở câu ngập ngừng (3 → 0) mà latency không tăng đo
+   được.
+2. Giữ `gpt-4.1-mini`: `gpt-4.1` đúng hơn một câu nhưng chậm gần gấp đôi (10.1s so với 6.0s ở các
+   lượt có gọi tool), quá chậm cho hội thoại giọng nói. Phần chính xác hơn của `gpt-4.1` đến từ
+   việc luôn gọi tool, nên mình sửa prompt để `gpt-4.1-mini` cũng làm vậy.
+3. `LLM_MAX_TOKENS` không ảnh hưởng (prompt đã giới hạn 3 câu), giữ 300 để không cắt cụt câu dài.
+4. Sửa grounding (commit `9117f99`): prompt bắt buộc gọi `search_knowledge` cho mọi câu trừ chào
+   hỏi, kể cả câu kể và câu nghe lộn xộn; query là nguyên văn câu người dùng, không thêm từ; không
+   thêm lời khuyên ngoài kết quả tool. Lý do: ở cả 4 cấu hình, nếu đưa nguyên văn câu STT vào
+   tìm kiếm thì tìm đúng mục (0.27–0.68), nhưng LLM bỏ qua tool hoặc tự viết lại query thành câu
+   không tìm thấy, ví dụ "Kengang Chim là gì".
+5. `STT_PROMPT` gợi ý từ vựng (API key, repo, GitHub, bot…) cho STT, vì "key" bị nghe thành "ký"
+   ở 4 trong 9 lần nói câu 3 (qua 4 phiên), và 1 lần bị mất hẳn chữ "key".
+
+Kết quả của cấu hình chốt trên toàn bộ 28 câu eval: xem `docs/EVALUATION.md`.
 
 ## 5. Failure policy
 
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
-| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | TODO |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | TODO |
-| Người dùng ngắt lời | TODO | TODO |
-| Provider lỗi 401/429/timeout | TODO | TODO |
-| Người dùng im lặng lâu | TODO | TODO |
+| Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Có: "học phí chương trình AI20k" bị từ chối đúng ở cả 4 cấu hình (tool trả `found=false`) |
+| STT nghe sai / câu mơ hồ | Gọi tool với nguyên văn câu; không tìm thấy thì hỏi lại một câu ngắn | Có, và đã lộ lỗi: ở cấu hình #2 bot bịa 2 câu khi STT nghe sai mà không gọi tool. Đã sửa prompt (mục 4, commit `9117f99`), kiểm lại trong `docs/EVALUATION.md` |
+| Người dùng ngắt lời | Bot dừng phát ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`) | Có: phiên `1f40433b` lúc 17:24:44, câu trả lời câu 2 được ghi `interrupted=true` và bot dừng để nghe lượt mới. Video demo có cảnh ngắt lời |
+| Provider lỗi 401/429/timeout | Phát hiện trước khi chạy bằng `voice-agent check --online` (báo key sai / hết quota); lỗi giữa phiên thì Pipecat ghi lỗi vào log | Một phần: `check --online` đã chạy với key thật (báo hợp lệ). Lỗi giữa phiên chưa kiểm tra |
+| Người dùng im lặng lâu | Bot chờ, không tự nói; `PipelineWorker` mặc định huỷ phiên sau 300s không có hoạt động (`idle_timeout_secs=300`) | Chưa kiểm tra thực tế; hành vi lấy theo chữ ký `PipelineWorker` của Pipecat 1.18.0 |
 
 ## 6. Reproducibility
 
@@ -94,7 +122,7 @@ Kết luận cấu hình chốt và trade-off: TODO
 | Chạy | `voice-agent run`, mở <http://localhost:7860/client> trên Chrome, đeo tai nghe |
 | Đo latency | `voice-agent latency logs/transcript-<session>.jsonl` (mục 7) |
 | Kiểm tra | `ruff check . && pytest -q && voice-agent eval && voice-agent submission-check` |
-| Máy / mạng khi đo | TODO |
+| Máy / mạng khi đo | Laptop Windows 11 Home, mạng Wi-Fi tại Việt Nam (GMT+7). Bot chạy `localhost`, gọi API OpenAI qua internet. Đo ngày 12/12/2026, 17:15–17:40 |
 
 ## 7. Bài nâng cao C: đo latency tự động
 
