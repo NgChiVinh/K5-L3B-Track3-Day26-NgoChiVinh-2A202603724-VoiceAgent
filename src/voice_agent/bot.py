@@ -35,6 +35,7 @@ from .latency import LATENCY_ROLE
 from .observers import LatencyObserver
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
+from .stt_filter import PromptEchoFilter
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
 from .transcript import LOG_DIR, TranscriptLogger
 
@@ -66,6 +67,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         [
             transport.input(),
             stt,
+            # Bỏ transcript STT tự sinh từ STT_PROMPT khi im lặng (xem stt_filter.py).
+            PromptEchoFilter(cfg.stt_prompt),
             user_aggregator,
             llm,
             tts,
