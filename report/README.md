@@ -2,7 +2,7 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm): Ngô Chí Vinh — 2A202603724
+- Họ tên và MSSV (hoặc tên nhóm): Ngô Chí Vĩnh — 2A202603724
 - Lớp (L3A / L3B): L3B
 - Domain đã chọn: Quy định làm bài và nộp bài lab Day 26 Voice Agent, chương trình AI20k (nguồn: README, RULES, RUBRIC, SUBMISSION, CHECKPOINTS của đề)
 
