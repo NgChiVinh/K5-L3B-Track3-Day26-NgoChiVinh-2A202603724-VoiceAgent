@@ -16,7 +16,20 @@ Mic ─► WebRTC ─► VAD ─► STT ─► LLM ◄──► search_knowledge
 Loa ◄── WebRTC ◄──────── TTS ◄──┘
 ```
 
-TODO: domain đã chọn, người dùng mục tiêu, phạm vi câu hỏi agent được trả lời.
+**Domain:** quy định làm bài và nộp bài của lab Day 26 Voice Agent, chương trình AI20k.
+Nguồn là chính các tài liệu đề bài trong repo (`README.md`, `RULES.md`, `RUBRIC.md`,
+`SUBMISSION.md`, `CHECKPOINTS.md`), viết lại thành 23 mục hỏi đáp trong `knowledge/faq.md`.
+
+**Người dùng mục tiêu:** học viên AI20k đang làm lab, cần hỏi nhanh bằng giọng nói trong lúc
+tay còn bận code, ví dụ "mấy giờ hết hạn nộp", "đặt tên repo sao", "lỡ đẩy key lên GitHub thì sao".
+
+**Phạm vi:** hình thức làm bài, deadline, nộp muộn, nơi nộp, đặt tên repo, video demo, quy định
+dùng AI, sao chép, bảo mật API key, thang điểm, bonus, checkpoint, yêu cầu knowledge base, eval,
+tuning, lệnh kiểm tra, làm nhóm, cài đặt, chỉnh VAD khi bị cắt lời. Ngoài phạm vi (phải từ chối):
+học phí, nội dung các buổi học khác, thông tin chung về trường, mọi câu không liên quan.
+
+Transcript ghi tại `logs/transcript-<session>.jsonl`, gồm các lượt người dùng, lượt bot và một
+dòng latency cho mỗi lượt (mục 7).
 
 ## 2. Thành phần và cấu hình chốt
 
@@ -26,7 +39,7 @@ TODO: domain đã chọn, người dùng mục tiêu, phạm vi câu hỏi agent
 | LLM | TODO | TODO | TODO |
 | TTS | TODO | TODO | TODO |
 | VAD / turn-taking | TODO | TODO | TODO |
-| Knowledge base | TODO (số mục, nguồn) | `KB_TOP_K`, `KB_MIN_SCORE` | TODO |
+| Knowledge base | 23 mục, từ tài liệu đề bài AI20k trong repo | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Quét ngưỡng trên 28 câu eval: câu đúng thấp nhất 0.234, câu ngoài phạm vi cao nhất 0.195 ("học phí chương trình AI20k"). Trong các mức 0.10 đến 0.45 (bước 0.05), chỉ 0.2 đúng cả 23/23 câu trong phạm vi và 5/5 câu ngoài phạm vi. Biên rất hẹp: xem `docs/EVALUATION.md` |
 
 ## 3. Grounding và an toàn
 
