@@ -11,9 +11,9 @@ Mô tả luồng từ âm thanh người dùng đến âm thanh trả lời, g�
 TTS và nơi ghi transcript. Sửa sơ đồ nếu bạn thay đổi pipeline.
 
 ```text
-Mic ─► WebRTC ─► VAD ─► STT ─► LLM ◄──► search_knowledge
-                                │
-Loa ◄── WebRTC ◄──────── TTS ◄──┘
+Mic ─► WebRTC ─► VAD ─► STT ─► PromptEchoFilter ─► LLM ◄──► search_knowledge
+                                                    │
+Loa ◄── WebRTC ◄──────────────────────────── TTS ◄──┘
 ```
 
 **Domain:** quy định làm bài và nộp bài của lab Day 26 Voice Agent, chương trình AI20k.
@@ -97,8 +97,9 @@ Kết luận cấu hình chốt và trade-off: chọn **`VAD_STOP_SECS=0.6` + `g
    thêm lời khuyên ngoài kết quả tool. Lý do: ở cả 4 cấu hình, nếu đưa nguyên văn câu STT vào
    tìm kiếm thì tìm đúng mục (0.27–0.68), nhưng LLM bỏ qua tool hoặc tự viết lại query thành câu
    không tìm thấy, ví dụ "Kengang Chim là gì".
-5. `STT_PROMPT` gợi ý từ vựng (API key, repo, GitHub, bot…) cho STT (có tác dụng phụ: STT lặp lại
-   prompt khi gặp im lặng, xem `docs/EVALUATION.md` lỗi 3), vì "key" bị nghe thành "ký"
+5. `STT_PROMPT` gợi ý từ vựng (API key, repo, GitHub, bot…) cho STT. Tác dụng phụ đo được: STT
+   lặp lại prompt khi im lặng; đã sửa bằng `PromptEchoFilter` và chỉ để danh sách từ (commit
+   `281ad57`, xem `docs/EVALUATION.md` lỗi 3). Lý do thêm `STT_PROMPT`: "key" bị nghe thành "ký"
    ở 4 trong 9 lần nói câu 3 (qua 4 phiên), và 1 lần bị mất hẳn chữ "key".
 
 Kết quả của cấu hình chốt trên toàn bộ 28 câu eval: xem `docs/EVALUATION.md`.

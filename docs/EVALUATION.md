@@ -109,8 +109,12 @@ ngay lần đầu. Chưa đo được riêng tác dụng của `STT_PROMPT` vì 
 prompt. **Tác dụng phụ đo được:** ở phiên quay demo `894cf043` (18:07:25), khi không có lời nói rõ
 ràng, STT trả về chính nội dung gợi ý: "Trợ giảng lab Day 26 chương trình AI20k. Trợ giảng lab Day 26
 chương trình AI20k.", và bot trả lời câu hỏi không có thật này. Đây là hiện tượng STT lặp lại
-prompt khi gặp im lặng hoặc tiếng ồn. **Đề xuất:** (0) rút `STT_PROMPT` xuống chỉ còn danh sách từ
-vựng, bỏ câu giới thiệu, và lọc bỏ transcript trùng với prompt trước khi gửi cho LLM; (a) khi câu nghe lộn xộn và `found=false` thì hỏi lại thay vì từ chối; prompt
+prompt khi gặp im lặng hoặc tiếng ồn. **Đã sửa** (commit `281ad57`, sau phiên đánh giá):
+`STT_PROMPT` chỉ còn danh sách từ vựng, bỏ câu giới thiệu; thêm `PromptEchoFilter` ngay sau STT,
+bỏ transcript mà mọi cụm đều nằm nguyên trong prompt (câu dưới 3 từ luôn giữ). Kiểm tra offline:
+18 test mới (`tests/test_stt_filter.py`), và chạy lại toàn bộ 81 lượt người dùng thật trong `logs/`
+qua bộ lọc: chỉ câu lặp prompt ở trên bị lọc, không câu hỏi thật nào bị lọc. **Chưa đo lại bằng
+giọng nói**; số liệu mục 2 và 3 đo trên phiên bản trước đó (commit `9117f99`). **Đề xuất thêm:** (a) khi câu nghe lộn xộn và `found=false` thì hỏi lại thay vì từ chối; prompt
 đã có quy tắc này nhưng LLM chưa làm theo ở câu 3; (b) thử Deepgram streaming STT để giảm cả lỗi
 lẫn TTFB của STT (1.2–1.9s); (c) biên điểm retrieval hẹp (0.234 so với 0.195): thêm từ khoá vào
 heading của các mục điểm thấp như "Phần tuning…", "Làm nhóm…".
