@@ -155,4 +155,4 @@ khi chạy `localhost`). Nếu VAD báo dừng vì tiếng ồn mà bot không t
 `summarize` (trung bình, p90, rỗng), đọc JSONL, CLI (glob, không có dữ liệu, thiếu file) và
 observer với frame Pipecat thật.
 
-Số liệu trước/sau (đo tay so với đo tự động): xem `docs/EVALUATION.md` mục 5.
+Số liệu trước/sau (cộng TTFB tay so với observer): xem `docs/EVALUATION.md` mục 5.
