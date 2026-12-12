@@ -36,12 +36,14 @@ from .observers import LatencyObserver
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
-from .transcript import TranscriptLogger
+from .transcript import LOG_DIR, TranscriptLogger
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: AgentConfig):
     session_id = uuid.uuid4().hex[:8]
     transcript = TranscriptLogger(session_id)
+    # Log đầy đủ (TTFB của STT/LLM/TTS) cho từng phiên, cạnh transcript; logs/ bị .gitignore.
+    log_sink = logger.add(LOG_DIR / f"pipecat-{session_id}.log", level="DEBUG", encoding="utf-8")
     kb = KnowledgeBase.from_file(cfg.knowledge_path)
     logger.info("Session {} | KB {} mục | {}", session_id, len(kb), cfg.summary())
 
@@ -115,7 +117,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         logger.info("Client disconnected — transcript: {}", transcript.path)
         await runner.cancel()
 
-    await runner.run()
+    try:
+        await runner.run()
+    finally:
+        logger.remove(log_sink)
 
 
 async def bot(runner_args: RunnerArguments):
