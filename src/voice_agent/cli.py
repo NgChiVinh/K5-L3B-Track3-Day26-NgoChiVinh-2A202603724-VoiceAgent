@@ -1,16 +1,19 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
 import argparse
+import glob
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
+from .latency import load_latencies, summarize
 from .tools import search_knowledge
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
@@ -126,7 +129,50 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
     cmd = [sys.executable, "-m", "voice_agent.bot", "--host", args.host, "--port", str(args.port)]
     print(f"→ Mở trình duyệt: http://localhost:{args.port}/client  (Ctrl+C để dừng)")
-    return subprocess.call(cmd, env=os.environ.copy())
+    return subprocess.call(cmd, env=run_env(os.environ))
+
+
+def run_env(base: dict[str, str]) -> dict[str, str]:
+    """Env cho tiến trình bot. Ép UTF-8: khi ghi log ra file trên Windows (cp1252), banner
+    Pipecat có ký tự khung sẽ làm bot crash ngay lúc khởi động."""
+    env = dict(base)
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    return env
+
+
+def expand_paths(patterns: list[str]) -> tuple[list[Path], list[str]]:
+    """Tự mở rộng glob (PowerShell không làm thay). Trả về (file tìm thấy, mẫu không khớp)."""
+    found: list[Path] = []
+    missing: list[str] = []
+    for pattern in patterns:
+        matches = sorted(glob.glob(pattern))
+        if matches:
+            found.extend(Path(m) for m in matches)
+        elif Path(pattern).is_file():
+            found.append(Path(pattern))
+        else:
+            missing.append(pattern)
+    return found, missing
+
+
+def cmd_latency(args: argparse.Namespace) -> int:
+    paths, missing = expand_paths(args.paths)
+    for pattern in missing:
+        print(f"✗ Không tìm thấy file: {pattern}")
+    if not paths:
+        return 1
+    values = load_latencies(paths)
+    if not values:
+        print(
+            f"✗ Chưa có dòng latency trong {len(paths)} file. "
+            "Transcript ghi trước khi có LatencyObserver, hoặc phiên chưa có lượt hỏi nào."
+        )
+        return 1
+    stats = summarize(values)
+    print(f"File: {len(paths)}")
+    print(f"Lượt: {stats.count} · TB: {stats.mean:.2f}s · p90: {stats.p90:.2f}s")
+    print(f"Nhanh nhất: {min(values):.2f}s · chậm nhất: {max(values):.2f}s")
+    return 0
 
 
 def has_video_link(text: str) -> bool:
@@ -218,6 +264,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    lat = sub.add_parser("latency", help="Latency TB và p90 từ logs/transcript-*.jsonl")
+    lat.add_argument("paths", nargs="+", help="file hoặc mẫu glob, vd: logs/transcript-*.jsonl")
+    lat.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check
