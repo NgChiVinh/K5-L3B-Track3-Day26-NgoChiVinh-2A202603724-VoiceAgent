@@ -35,13 +35,15 @@ def knowledge_tool_schema():
     return FunctionSchema(
         name=SEARCH_KNOWLEDGE,
         description=(
-            "Tìm câu trả lời trong tài liệu nội bộ. Gọi tool này cho mọi câu hỏi kiến thức "
-            "trước khi trả lời."
+            "Tìm câu trả lời trong tài liệu nội bộ. Gọi tool này cho mọi câu hỏi hoặc câu kể "
+            "của người dùng (trừ chào hỏi, cảm ơn, tạm biệt) trước khi trả lời."
         ),
         properties={
             "query": {
                 "type": "string",
-                "description": "Câu hỏi của người dùng, viết lại ngắn gọn, đủ từ khoá.",
+                "description": (
+                    "Nguyên văn câu người dùng, chỉ bỏ từ đệm. Không thêm từ, không đổi từ lạ."
+                ),
             }
         },
         required=["query"],

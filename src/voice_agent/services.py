@@ -30,7 +30,8 @@ def build_stt(cfg: AgentConfig):
         return OpenAISTTService(
             api_key=cfg.api_key("openai"),
             settings=OpenAISTTService.Settings(
-                **_drop_empty(model=model, language=_language(cfg.language))
+                # prompt: gợi ý từ vựng (vd "API key, repo") để STT bớt nghe "key" thành "ký".
+                **_drop_empty(model=model, language=_language(cfg.language), prompt=cfg.stt_prompt)
             ),
         )
     if cfg.stt_provider == "deepgram":

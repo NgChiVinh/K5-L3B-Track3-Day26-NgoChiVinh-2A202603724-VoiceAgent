@@ -91,3 +91,19 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+
+
+def test_system_prompt_requires_verbatim_query_and_no_untooled_answers(base_env):
+    """Lỗi đo được ở CP4: LLM bỏ qua tool với câu kể / câu STT nghe sai rồi bịa, hoặc tự
+    viết lại query thêm từ lạ (vd 'Kengang Chim là gì') làm retrieval trượt."""
+    prompt = build_system_prompt(load_config(base_env))
+    assert "nguyên văn" in prompt
+    assert "câu kể" in prompt
+    assert "Không bao giờ trả lời kiến thức khi chưa gọi tool" in prompt
+    assert "không thêm lời khuyên" in prompt
+
+
+def test_stt_prompt_is_passed_to_openai_stt(base_env):
+    cfg = load_config({**base_env, "STT_PROMPT": "API key, repo, GitHub"})
+    assert build_stt(cfg)._settings.prompt == "API key, repo, GitHub"
+    assert build_stt(load_config(base_env))._settings.prompt is None
