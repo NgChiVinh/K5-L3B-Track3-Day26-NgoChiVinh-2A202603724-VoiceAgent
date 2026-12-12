@@ -57,6 +57,10 @@ latency do `LatencyObserver` ghi. Mỗi câu tính ở lần hỏi đầu tiên.
 Ngoài 28 câu: câu 1 được hỏi lại một lần (vẫn đúng), câu 3 hỏi lại một lần (đúng). Phiên có 30
 lượt có latency.
 
+Phiên quay video demo `894cf043` (18:06–18:07) xác nhận 3 tình huống: "Đặt tên repo sai thì mất
+mấy điểm?" → trừ 5 điểm; "Giá vàng hôm nay bao nhiêu?" → từ chối; câu trả lời "Buổi lab kéo dài 4
+tiếng…" bị người dùng nói chen vào và được ghi `interrupted=true`, bot dừng rồi trả lời câu mới.
+
 ## 3. Tổng hợp
 
 | Chỉ số | Giá trị |
@@ -102,7 +106,11 @@ nằm trọn trong một lượt. Latency không tăng đo được (5.96s so v�
 sao" thành "Nếu im nột sẽ hạng thứ 3", khiến bot từ chối nhầm (câu 3). **Đã sửa một phần:**
 `STT_PROMPT` gợi ý từ vựng domain; ở phiên đánh giá, "key", "repo", "GitHub" đều được nghe đúng
 ngay lần đầu. Chưa đo được riêng tác dụng của `STT_PROMPT` vì nó được bật cùng lúc với bản sửa
-prompt. **Đề xuất:** (a) khi câu nghe lộn xộn và `found=false` thì hỏi lại thay vì từ chối; prompt
+prompt. **Tác dụng phụ đo được:** ở phiên quay demo `894cf043` (18:07:25), khi không có lời nói rõ
+ràng, STT trả về chính nội dung gợi ý: "Trợ giảng lab Day 26 chương trình AI20k. Trợ giảng lab Day 26
+chương trình AI20k.", và bot trả lời câu hỏi không có thật này. Đây là hiện tượng STT lặp lại
+prompt khi gặp im lặng hoặc tiếng ồn. **Đề xuất:** (0) rút `STT_PROMPT` xuống chỉ còn danh sách từ
+vựng, bỏ câu giới thiệu, và lọc bỏ transcript trùng với prompt trước khi gửi cho LLM; (a) khi câu nghe lộn xộn và `found=false` thì hỏi lại thay vì từ chối; prompt
 đã có quy tắc này nhưng LLM chưa làm theo ở câu 3; (b) thử Deepgram streaming STT để giảm cả lỗi
 lẫn TTFB của STT (1.2–1.9s); (c) biên điểm retrieval hẹp (0.234 so với 0.195): thêm từ khoá vào
 heading của các mục điểm thấp như "Phần tuning…", "Làm nhóm…".

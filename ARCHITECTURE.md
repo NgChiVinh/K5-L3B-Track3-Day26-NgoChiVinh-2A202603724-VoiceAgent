@@ -97,7 +97,8 @@ Kết luận cấu hình chốt và trade-off: chọn **`VAD_STOP_SECS=0.6` + `g
    thêm lời khuyên ngoài kết quả tool. Lý do: ở cả 4 cấu hình, nếu đưa nguyên văn câu STT vào
    tìm kiếm thì tìm đúng mục (0.27–0.68), nhưng LLM bỏ qua tool hoặc tự viết lại query thành câu
    không tìm thấy, ví dụ "Kengang Chim là gì".
-5. `STT_PROMPT` gợi ý từ vựng (API key, repo, GitHub, bot…) cho STT, vì "key" bị nghe thành "ký"
+5. `STT_PROMPT` gợi ý từ vựng (API key, repo, GitHub, bot…) cho STT (có tác dụng phụ: STT lặp lại
+   prompt khi gặp im lặng, xem `docs/EVALUATION.md` lỗi 3), vì "key" bị nghe thành "ký"
    ở 4 trong 9 lần nói câu 3 (qua 4 phiên), và 1 lần bị mất hẳn chữ "key".
 
 Kết quả của cấu hình chốt trên toàn bộ 28 câu eval: xem `docs/EVALUATION.md`.
@@ -108,7 +109,7 @@ Kết quả của cấu hình chốt trên toàn bộ 28 câu eval: xem `docs/EV
 | --- | --- | --- |
 | Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Có: "học phí chương trình AI20k" bị từ chối đúng ở cả 4 cấu hình (tool trả `found=false`) |
 | STT nghe sai / câu mơ hồ | Gọi tool với nguyên văn câu; không tìm thấy thì hỏi lại một câu ngắn | Có, và đã lộ lỗi: ở cấu hình #2 bot bịa 2 câu khi STT nghe sai mà không gọi tool. Đã sửa prompt (mục 4, commit `9117f99`), kiểm lại trong `docs/EVALUATION.md` |
-| Người dùng ngắt lời | Bot dừng phát ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`) | Có: phiên `1f40433b` lúc 17:24:44, câu trả lời câu 2 được ghi `interrupted=true` và bot dừng để nghe lượt mới. Video demo có cảnh ngắt lời |
+| Người dùng ngắt lời | Bot dừng phát ngay, nghe câu mới (`ALLOW_INTERRUPTIONS=true`) | Có: phiên `1f40433b` lúc 17:24:44 và phiên quay demo `894cf043` lúc 18:06:58, câu trả lời được ghi `interrupted=true` và bot dừng để nghe lượt mới |
 | Provider lỗi 401/429/timeout | Phát hiện trước khi chạy bằng `voice-agent check --online` (báo key sai / hết quota); lỗi giữa phiên thì Pipecat ghi lỗi vào log | Một phần: `check --online` đã chạy với key thật (báo hợp lệ). Lỗi giữa phiên chưa kiểm tra |
 | Người dùng im lặng lâu | Bot chờ, không tự nói; `PipelineWorker` mặc định huỷ phiên sau 300s không có hoạt động (`idle_timeout_secs=300`) | Chưa kiểm tra thực tế; hành vi lấy theo chữ ký `PipelineWorker` của Pipecat 1.18.0 |
 
